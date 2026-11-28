@@ -73,7 +73,7 @@ private struct DialRow: View {
                 }.frame(height: 15, alignment: .leading).padding(.top, 1)
                 Spacer().frame(height: 9)
                 if !room.tag.isEmpty {
-                    Text("🏷 " + room.tag + (room.tagBy.isEmpty ? "" : "（\(room.tagBy)）")).font(.system(size: 12)).foregroundStyle(Color(hex: 0x93C5FD)).lineLimit(1)
+                    Text("🏷 " + room.tag + (room.tagBy.isEmpty ? "" : "（\(room.tagBy)）")).font(.system(size: 12)).foregroundStyle(Color(hex: 0x93C5FD)).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 Text(who).font(.system(size: 12)).foregroundStyle(room.guardHit ? GuardColor.fg : PC.muted).fixedSize(horizontal: false, vertical: true) // 全員の名前を省略せず、折り返して出す
                 Spacer(minLength: 0)

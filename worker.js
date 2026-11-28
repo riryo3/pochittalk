@@ -1731,7 +1731,7 @@ const HTML = `<!DOCTYPE html>
       const tagAction = actionOf(room, 'roomTag');
       sendTag = tagAction[0];
       tagAction[1](function (data) {
-        if (isBotRoom(currentKey)) return; // ボットの部屋のタグは、固定（ほかの人が送ってきても、受け付けない）
+        if (isBotRoom(currentKey) || fixedTagOf(currentKey) !== null) return; // ボットの部屋と案内の部屋のタグは、固定（ほかの人が送ってきても、受け付けない）
         if (!data || typeof data.at !== 'number' || data.at <= roomMeta.at) return;
         roomMeta = { tag: capTag(data.tag), by: String(data.by || '').slice(0, 12), at: data.at };
         renderTagRow(); announce(); renderScan();
@@ -3256,6 +3256,9 @@ const HTML = `<!DOCTYPE html>
     const BOT_ROOM_OLD = '7a0b07c1'; // 前のおうむの部屋。古い版の人が来るあいだ、おうむを置いておく
     const BOT_ROOM_TAG = '🦜 おうむ返しの部屋（話すと、あなたにだけ声が返ります）';
     function isBotRoom(k) { return k === BOT_ROOM_KEY || k === BOT_ROOM_OLD; }
+    // 案内の部屋（鍵 appshelp）: 話題タグは固定で、誰も書き換えられない（ほかの人が送ってきても、受け付けない）
+    const FIXED_TAGS = { appshelp: '使い方の案内（自動音声） COEIROINK:AI声優-金苗', appsshop: '【広告】グッズ紹介 COEIROINK:AI声優-金苗', aiishere: '🤖 AIが返事をします（返事まで20秒ほどかかります）' };
+    function fixedTagOf(k) { return (k && Object.prototype.hasOwnProperty.call(FIXED_TAGS, k)) ? FIXED_TAGS[k] : null; }
     // おうむボットが、定期の入り直しなどで、席を外しているとき（一覧に、おうむ返しボットの在室がないとき）は、「休憩中」と出す。起動して8秒は、一覧がそろっていないので、出さない
     const BOT_SEEN_NAME = 'おうむ返しボット';
     function botAway(k) {
@@ -3489,6 +3492,7 @@ const HTML = `<!DOCTYPE html>
         if (me.nameBad) me.nameBad.unshift(false);
         stats.set(currentKey, me);
       }
+      stats.forEach(function (e, k) { const ft = fixedTagOf(k); if (ft !== null) { e.tag = ft; e.tagBy = ''; } }); // 案内の部屋は、タグを固定（一覧でも、誰が何を送っても、これを出す）
       stats.forEach(function (e) { if (e.tag && guardWordHit(e.tag)) e.bad = true; });
       return stats;
     }
@@ -3536,6 +3540,14 @@ const HTML = `<!DOCTYPE html>
         tagForm.classList.add('hidden');
         return;
       }
+      if (fixedTagOf(currentKey) !== null) {
+        const fb = document.createElement('b'); fb.textContent = fixedTagOf(currentKey);
+        tagTextEl.append('🏷 ', fb);
+        tagTextEl.title = fixedTagOf(currentKey);
+        tagEditBtn.classList.add('hidden');
+        tagForm.classList.add('hidden');
+        return;
+      }
       tagEditBtn.classList.remove('hidden');
       if (roomMeta.tag) {
         const b = document.createElement('b'); b.textContent = roomMeta.tag;
@@ -3549,7 +3561,7 @@ const HTML = `<!DOCTYPE html>
       syncTagBtn();
     }
     function setTag(text) {
-      if (!currentKey || isBotRoom(currentKey)) return;
+      if (!currentKey || isBotRoom(currentKey) || fixedTagOf(currentKey) !== null) return;
       const t = capTag(text);
       roomMeta = { tag: t, by: t ? myNickname : '', at: Date.now() };
       if (sendTag) sendTag(roomMeta);
@@ -5126,7 +5138,7 @@ function bytes(b64) {
 const CACHE = 'public, max-age=86400';
 
 // ---- 版の表示（画面の下、設定、ボット、/version は、すべてこの1か所から出す）。更新のたびに、ここを変える ----
-const APP_VERSION = '2026-11-19-z12q66（Trystero 0.25.4・接続準備 0（必要になってから作る）・やり直し短縮）';
+const APP_VERSION = '2026-11-24-z12q67（案内・広告・AI の部屋のタグ固定・Trystero 0.25.4・接続準備 0（必要になってから作る）・やり直し短縮）';
 // ---- Trystero 0.25.4（MIT License, (c) Dan Motzenbecker）を、この Worker から配信する。外部の配信元（esm.sh）の遅れや停止に左右されないため ----
 // 通話の部品 Trystero 0.25.4 の同梱版。1か所だけ書き換え: 部屋に入るときに先に作る接続の数（定数 bo）を 20 から 8 に減らした（8人の部屋の相手は最大7人）。
 // 同時に出る STUN/TURN への問い合わせを減らす試験。取り込みのURLを -p8 にしたのは、古い版が1年キャッシュされるため

@@ -29,7 +29,8 @@ final class PochiEngine: ObservableObject {
     private static let actionRoomTag = "roomTag" // {tag, by, at}。話題タグ。新しい(at が大きい)ほうが勝つ
     private static let actionJoinAge = "joinAge" // 入室してからの経過時間を交換し、新しく来た側を判定する
     private static let tagMax = 30
-    static let inviteBaseUrl = "https://pochittalk.ryota-softwares.workers.dev/"
+    static let inviteBaseUrl = "https://pochittalk.ryota.app/"
+    private static let turnBaseUrl = "https://pochittalk.ryota-softwares.workers.dev/" // 資格情報の取得先は従来のまま
 
     private static let streamId = "pochitalk-audio"
     private static let voxHoldMs = 1500
@@ -58,7 +59,7 @@ final class PochiEngine: ObservableObject {
     private var net: TrysteroNetwork?
     private var audioSource: RTCAudioSource?
     private var audioTrack: RTCAudioTrack?
-    private let turn = TurnClient(endpoint: URL(string: inviteBaseUrl + "api/turn")!)
+    private let turn = TurnClient(endpoint: URL(string: turnBaseUrl + "api/turn")!)
     private var presence: PresenceClient?
     private var presenceUrls: [String] = Array(RelayList.nostrRelayUrls.prefix(4))
     private var presAnnounced = false
@@ -411,7 +412,7 @@ final class PochiEngine: ObservableObject {
         }
         presAnnounced = true
         presLastSent = RT.nowMs()
-        p.publish(["ch": key, "cn": room?.goodLinkCount() ?? 0, "ag": max(0, (RT.nowMs() - roomEnterTime) / 1000), "talking": isTransmitting, "name": shownName, "tag": roomMeta.tag, "by": roomMeta.by, "at": roomMeta.at, "op": roomOpenAt, "uid": myUid])
+        p.publish(["ch": key, "cn": room?.goodLinkCount() ?? 0, "ag": max(0, (RT.nowMs() - roomEnterTime) / 1000), "talking": isTransmitting, "name": shownName, "tag": fixedTag(for: key) ?? roomMeta.tag, "by": fixedTag(for: key) != nil ? "" : roomMeta.by, "at": roomMeta.at, "op": roomOpenAt, "uid": myUid])
     }
 
     private func renderScan() {
@@ -439,6 +440,7 @@ final class PochiEngine: ObservableObject {
             if roomMeta.at > s.tagAt { s.tagAt = roomMeta.at; s.tag = roomMeta.tag; s.tagBy = roomMeta.by }
             stats[cur] = s
         }
+        for (k, v) in stats { if let ft = fixedTag(for: k) { var w = v; w.tag = ft; w.tagBy = ""; stats[k] = w } } // 案内の部屋は、何が届いても固定
         let pend = pendingKey
         if let pend, stats[pend] == nil { stats[pend] = Stat() }
         // おうむ返しの部屋は、無人でも、いつも一覧に出す (指定がなければ、ここに合わせる)
@@ -556,6 +558,7 @@ final class PochiEngine: ObservableObject {
             guard msg.isJson else { return }
             let d = msg.json()
             let at = int(d["at"])
+            if fixedTag(for: currentKey) != nil { return } // 案内の部屋のタグは固定: ほかの人が送ってきても受け付けない
             if at > roomMeta.at {
                 roomMeta = (capTag(d["tag"] as? String), String(((d["by"] as? String) ?? "").prefix(12)), at)
                 publishMeta()
@@ -696,7 +699,7 @@ final class PochiEngine: ObservableObject {
     /// 部屋の話題タグをつける/変える (誰でも変えられ、付けた人の名前が添えられる)。空にすると消える。
     func setTag(_ text: String) {
         RT.post { [self] in
-            guard let key = currentKey, !isBotRoom(key) else { return } // ボットの部屋は、タグを変えられない
+            guard let key = currentKey, !isBotRoom(key), fixedTag(for: key) == nil else { return } // ボットの部屋と案内の部屋は、タグを変えられない
             let t = capTag(text)
             roomMeta = (t, t.isEmpty ? "" : shownName, RT.nowMs())
             roomTagAction?.sendJson(metaJson())

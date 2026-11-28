@@ -145,4 +145,10 @@ let botRoomKey = "22360679"
 /// 旧いおうむの部屋 (古い版の人が来るので、しばらく残す)。一覧には、人がいるときだけ、新しい部屋の次に出る。
 let botRoomOld = "7a0b07c1"
 /// おうむ返しの部屋か (新旧どちらでも真)。🦜 の印、固定のタグ、新しい部屋の音を鳴らさない、などに使う。
+/// 話題タグが固定の部屋 (Web 版の FIXED_TAGS)。おうむ返しの部屋とは別扱い (🦜・先頭固定・通知抑止はおうむだけ)。
+let fixedTags: [String: String] = ["appshelp": "使い方の案内（自動音声） COEIROINK:AI声優-金苗",
+    "appsshop": "【広告】グッズ紹介 COEIROINK:AI声優-金苗",
+    "aiishere": "🤖 AIが返事をします（返事まで20秒ほどかかります）"]
+func fixedTag(for key: String?) -> String? { key.flatMap { fixedTags[$0] } }
+
 func isBotRoom(_ key: String?) -> Bool { key == botRoomKey || key == botRoomOld }

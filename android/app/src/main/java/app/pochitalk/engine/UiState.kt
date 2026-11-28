@@ -141,4 +141,12 @@ fun isRoomKey(s: String?): Boolean = s != null && Regex("^[0-9a-z]{8}$").matches
 class FaxPaper(val cols: Int, val black: BooleanArray, val shownRows: Int, val from: String)
 
 /** おうむ返しの部屋か (新旧どちらの番号でも真)。🦜 の印・固定のタグ・先頭表示・新しい部屋の音を鳴らさない、に使う。 */
+/** 話題タグが固定の部屋 (案内の部屋)。固定の文言を返す。無ければ null。おうむ返しの部屋とは別 (印・先頭固定・通知抑止は isBotRoom だけ)。 */
+fun fixedTagOf(k: String?): String? = when (k) {
+    "appshelp" -> "使い方の案内（自動音声） COEIROINK:AI声優-金苗"
+    "appsshop" -> "【広告】グッズ紹介 COEIROINK:AI声優-金苗"
+    "aiishere" -> "🤖 AIが返事をします（返事まで20秒ほどかかります）"
+    else -> null
+}
+
 fun isBotRoom(k: String?): Boolean = k == PochiEngine.BOT_ROOM_KEY || k == PochiEngine.BOT_ROOM_OLD
