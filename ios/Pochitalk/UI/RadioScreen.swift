@@ -625,9 +625,14 @@ struct LevelMeter: View {
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 4).fill(Color(hex: 0x0B0E12))
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(LinearGradient(colors: [PC.rx, PC.amber, PC.tx], startPoint: .leading, endPoint: .trailing))
-                        .frame(width: geo.size.width * CGFloat(meter.level))
+                    // 色は位置で固定 (緑 0〜65% / 黄 65〜85% / 赤 85%〜)。レベルの分だけ、左から見せる
+                    LinearGradient(stops: [.init(color: PC.rx, location: 0), .init(color: PC.rx, location: 0.65),
+                                           .init(color: PC.amber, location: 0.65), .init(color: PC.amber, location: 0.85),
+                                           .init(color: PC.tx, location: 0.85), .init(color: PC.tx, location: 1)],
+                                   startPoint: .leading, endPoint: .trailing)
+                        .frame(width: geo.size.width)
+                        .mask(alignment: .leading) { Rectangle().frame(width: geo.size.width * CGFloat(min(1, max(0, meter.level)))) }
+                        .clipShape(RoundedRectangle(cornerRadius: 4))
                         .opacity(idle ? 0.3 : 1) // 待機中 (MIC / LEVEL) は薄く。TX / RX のときだけ、はっきり
                     Rectangle().fill(Color.white.opacity(0.85)).frame(width: 2)
                         .offset(x: max(0, geo.size.width * CGFloat(meter.peak) - 2))
@@ -655,9 +660,9 @@ private struct TagRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                label.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                label.lineLimit(fixedTag(for: ui.currentKey) != nil ? 2 : 1).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 // おうむ返しボットの部屋は、説明のタグを守るため、編集できない
-                if !isBotRoom(ui.currentKey) {
+                if !isBotRoom(ui.currentKey) && fixedTag(for: ui.currentKey) == nil {
                     Button(ui.roomTag.isEmpty ? "つける" : "変える") {
                         editing.toggle()
                         if editing { draft = ui.roomTag; focused = true }
@@ -679,6 +684,7 @@ private struct TagRow: View {
     }
 
     private var label: Text {
+        if let ft = fixedTag(for: ui.currentKey) { return Text("🏷 ").font(.system(size: 13)).foregroundColor(PC.muted) + Text(ft).font(.system(size: 13, weight: .bold)).foregroundColor(PC.text) }
         if ui.roomTag.isEmpty { return Text("🏷 話題タグ：まだありません").font(.system(size: 13)).foregroundColor(PC.muted) }
         var t = Text("🏷 ").font(.system(size: 13)).foregroundColor(PC.muted) + Text(ui.roomTag).font(.system(size: 13, weight: .bold)).foregroundColor(PC.text)
         if !ui.roomTagBy.isEmpty { t = t + Text("  （\(ui.roomTagBy)が付けた）").font(.system(size: 11)).foregroundColor(PC.muted.opacity(0.8)) }

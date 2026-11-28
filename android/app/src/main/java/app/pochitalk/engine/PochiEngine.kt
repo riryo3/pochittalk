@@ -72,7 +72,8 @@ object PochiEngine {
     private const val ACTION_JOIN_AGE = "joinAge" // Web版と共通: 入室してからの経過時間を交換し、新しく来た側を判定する
 
     /** 招待URL。Web版の公開URLに合わせて変更する。 */
-    const val INVITE_BASE_URL = "https://pochittalk.ryota-softwares.workers.dev/"
+    const val INVITE_BASE_URL = "https://pochittalk.ryota.app/"
+    private const val TURN_BASE_URL = "https://pochittalk.ryota-softwares.workers.dev/" // 資格情報の取得先は従来のまま
 
     private const val PREFS = "pochitalk"
     private const val PREF_NAME = "pochitalk_ptt_name"
@@ -132,7 +133,7 @@ object PochiEngine {
     private var audioTrack: AudioTrack? = null
 
     private val http by lazy { TrysteroNetwork.newHttpClient() }
-    private val turn by lazy { TurnClient(http, INVITE_BASE_URL + "api/turn") }
+    private val turn by lazy { TurnClient(http, TURN_BASE_URL + "api/turn") }
     private var presence: PresenceClient? = null
     private var presAnnounced = false
     private var presLastSent = 0L
@@ -504,6 +505,7 @@ object PochiEngine {
         if (pend != null && !stats.containsKey(pend)) stats[pend] = Stat()
         var total = 0
         stats.values.forEach { total += it.count }
+        stats.forEach { (k, st) -> fixedTagOf(k)?.let { st.tag = it; st.tagBy = "" } } // 案内の部屋は、在室通知で何が届いても、固定のタグを出す
         val g = guardState
         val rooms = stats.keys.sorted().filter { k ->
             val s = stats.getValue(k)
@@ -660,7 +662,7 @@ object PochiEngine {
             if (msg.isJson) {
                 val d = msg.json()
                 val at = d.optLong("at", 0L)
-                if (at > roomMeta.at && !isBotRoom(currentKey)) { // ボットの部屋のタグは、ほかの人が送ってきても受け付けない
+                if (at > roomMeta.at && !isBotRoom(currentKey) && fixedTagOf(currentKey) == null) { // ボットの部屋のタグは、ほかの人が送ってきても受け付けない
                     roomMeta = Meta(capTag(d.optString("tag", "")), d.optString("by", "").take(12), at)
                     publishMeta()
                 }
@@ -837,7 +839,7 @@ object PochiEngine {
     /** 部屋の話題タグをつける/変える (誰でも変えられ、付けた人の名前が添えられる)。空にすると消える。 */
     fun setTag(text: String) {
         Runtime.scope.launch {
-            if (currentKey == null || isBotRoom(currentKey)) return@launch // おうむ返しの部屋のタグは固定
+            if (currentKey == null || isBotRoom(currentKey) || fixedTagOf(currentKey) != null) return@launch // おうむ返しの部屋のタグは固定
             val t = capTag(text)
             roomMeta = Meta(t, if (t.isNotEmpty()) myNickname else "", System.currentTimeMillis())
             roomTagAction?.sendJson(metaJson())

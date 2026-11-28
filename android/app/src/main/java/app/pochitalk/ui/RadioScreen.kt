@@ -82,6 +82,7 @@ import app.pochitalk.engine.PochiEngine
 import app.pochitalk.engine.PttPosition
 import app.pochitalk.engine.StatusKind
 import app.pochitalk.engine.UiState
+import app.pochitalk.engine.fixedTagOf
 import app.pochitalk.engine.formatKey
 import kotlin.math.abs
 
@@ -458,6 +459,10 @@ private fun TagRow(state: UiState, key: String) {
             color = PochiColors.Muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth(),
         )
+        return
+    }
+    fixedTagOf(key)?.let { ft ->
+        Text("🏷 " + ft, color = PochiColors.Text, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
         return
     }
     Column {
